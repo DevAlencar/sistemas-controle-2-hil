@@ -1,0 +1,100 @@
+\chapter{Resultados experimentais e análise comparativa}\label{cap:resultados}
+
+\section{Experimento 1: degrau unitário -- HIL \textit{versus} referência ideal}
+
+A Figura~\ref{fig:hil_degrau} sobrepõe a saída $y[k]$ e o controle $u[k]$ registrados com o controlador executando no Arduino às curvas ideais da Etapa 2. O painel inferior mostra a diferença $y_{HIL}[k]-y_{ideal}[k]$.
+
+\figura{0.95}{fig_hil_degrau.pdf}{Degrau unitário: saída e controle com o controlador no Arduino (HIL) comparados à referência ideal da Etapa 2}{hil_degrau}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Métricas do degrau unitário: referência ideal e experimento HIL}\label{tab:hil_degrau}
+	\begin{tabular}{lccc}
+		\toprule
+		\textbf{Métrica} & \textbf{Especificação} & \textbf{Ideal (Etapa 2)} & \textbf{HIL (Arduino)} \\
+		\midrule
+		$M_p$ (\%)            & $\leq 16{,}3$ & 16,2865 & 16,2866 \\
+		$T_p$ (s)             & 1,00          & 1,00    & 1,00 \\
+		$T_r$ 10--90\,\% (s)  & --            & 0,4524  & 0,4524 \\
+		$T_{acom}$ ±2\,\% (s) & --            & 2,25    & 2,25 \\
+		$e_{ss}$              & --            & $-3{,}9\times10^{-7}$ & $-3{,}8\times10^{-7}$ \\
+		\midrule
+		$\max|y_{HIL}-y_{ideal}|$ & -- & \multicolumn{2}{c}{$2{,}4\times10^{-7}$} \\
+		$\max|u_{HIL}-u_{ideal}|$ & -- & \multicolumn{2}{c}{$1{,}8\times10^{-6}$} \\
+		\bottomrule
+	\end{tabular}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{table}
+
+As curvas são indistinguíveis na escala do gráfico, e as métricas coincidem (Tabela~\ref{tab:hil_degrau}). A diferença máxima na saída, $2{,}4\times10^{-7}$, é da ordem da precisão do \texttt{float} de 32 bits do AVR, cujo épsilon é $1{,}2\times10^{-7}$, aplicada a coeficientes da ordem de 10. Esse resultado confirma três pontos:
+\begin{enumerate}
+	\item a equação a diferenças foi implementada corretamente no microcontrolador;
+	\item não houve perda nem deslocamento de amostras no laço HIL;
+	\item a planta contínua integrada por RK4 sob ZOH coincide com o modelo discreto $G_p(z)$ nos instantes de amostragem, o que valida de forma independente a discretização \eqref{eq:gpz}.
+\end{enumerate}
+
+\section{Experimento 2: mudança de referência, saturação e perturbação}
+
+No segundo experimento, de \SI{44}{\second}, a referência assume os valores $r=1$ ($t=0$), $r=2$ ($t=\SI{8}{\second}$) e $r=-0{,}5$ ($t=\SI{16}{\second}$). Entre \SI{24}{\second} e \SI{36}{\second}, aplica-se na entrada da planta uma perturbação em degrau $d=3$. A Figura~\ref{fig:hil_setpoint} mostra o resultado, sobreposto à simulação ideal com o mesmo perfil de $r$ e $d$ e com saturação. A diferença máxima entre HIL e simulação em todo o ensaio foi de $6{,}9\times10^{-7}$.
+
+\figura{0.95}{fig_hil_setpoint.pdf}{Experimento 2: mudanças de referência, saturação do atuador e perturbação de entrada (HIL e simulação ideal)}{hil_setpoint}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Métricas de cada mudança de referência no Experimento 2 (HIL)}\label{tab:trechos}
+	\begin{tabular}{lccccc}
+		\toprule
+		\textbf{Transição} & $M_p$ (\%) & $T_p$ (s) & $T_r$ (s) & $T_{acom}$ (s) & \textbf{Amostras saturadas} \\
+		\midrule
+		$0 \to 1$      & 16,29 & 1,00 & 0,452 & 2,25 & 0 \\
+		$1 \to 2$      & 16,29 & 1,00 & 0,452 & 2,25 & 0 \\
+		$2 \to -0{,}5$ & 4,22  & 1,15 & 0,582 & 2,65 & 5 \\
+		\bottomrule
+	\end{tabular}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{table}
+
+\textbf{Linearidade.} Nas transições de amplitude 1 não há saturação, porque o pico de controle é $b_0\cdot 1 = 12{,}4 < 15$, e as métricas são idênticas às do degrau unitário (Tabela~\ref{tab:trechos}), como esperado de um sistema linear.
+
+\textbf{Saturação.} Na transição $2 \to -0{,}5$ (amplitude $-2{,}5$), o controlador pede $u = -2{,}5\,b_0 \approx -31$, e o atuador satura em $-15$ durante 5 amostras (\SI{0,25}{\second}), destacadas na Figura~\ref{fig:hil_setpoint}. Com menos energia disponível, a resposta fica mais lenta e menos oscilatória ($M_p=\SI{4,2}{\percent}$, $T_{acom}=\SI{2,65}{\second}$), mas sem instabilidade nem oscilação sustentada. As especificações valem para o regime linear; para degraus de amplitude maior que $U_{max}/b_0 \approx 1{,}2$, a saturação altera a resposta, e o monitor em tempo real evidencia essas amostras.
+
+\textbf{Perturbação de entrada.} Com $d=3$ aplicado entre $t=\SI{24}{\second}$ e $t=\SI{36}{\second}$, com $r=-0{,}5$, a saída se afasta da referência e converge para um novo valor de regime. Esse comportamento é previsto pela teoria: em regime, o integrador da planta impõe $u+d=0$, logo $u=-d=-3$; como, em regime, $u = D(1)\,e$, com $D(1) = (b_0+b_1)/(1+a_1) = 3{,}328$, resultam
+\begin{equation}
+	e_{ss} = -\frac{d}{D(1)} = -\frac{3}{3{,}328} = -0{,}901,
+	\qquad
+	y_{ss} = r - e_{ss} = -0{,}5 + \frac{3}{D(1)} = 0{,}4014.
+\end{equation}
+No último instante com perturbação ($t=\SI{35,95}{\second}$), a saída medida no ensaio HIL é $y=0{,}40136$, idêntica à simulação ideal no mesmo instante e ao valor teórico $y_{ss}=0{,}40137$. A convergência para $y_{ss}$ é exponencial, com constante de tempo de cerca de \SI{1}{\second} (ajuste exponencial do erro $y-y_{ss}$: $\tau\approx\SI{1,00}{\second}$); os \SI{12}{\second} de perturbação correspondem a cerca de $12\tau$, suficientes para o regime. A malha rejeita referências em degrau sem erro, mas não perturbações de entrada em degrau, pois o único integrador está \textit{depois} do ponto de entrada da perturbação. A lentidão da convergência, e também da recuperação após a retirada da perturbação ($t=\SI{36}{\second}$), ocorre porque o polo da planta em $s=-1$ foi cancelado pelo zero do controlador na função $r \to y$, mas não na função $d \to y$, onde continua presente, como é característico do projeto por cancelamento \cite{astrom1997}. Se a rejeição de perturbações fosse requisito, seria necessário incluir ação integral (polo em $z = 1$), por exemplo um PI ou um avanço-atraso com o polo do atraso em $z = 1$; um atraso convencional, com polo próximo mas diferente de $z=1$, apenas reduziria o erro em regime, sem anulá-lo.
+
+\section{Efeito da atualização do estado sob saturação}\label{sec:saturacao}
+
+A Figura~\ref{fig:hil_saturacao} compara, na transição $2 \to -0{,}5$, dois ensaios HIL com o mesmo perfil de referência e de perturbação do Experimento 2, que diferem apenas na forma de atualizar $u[k-1]$ no \textit{firmware}: a versão final e a variante compilada com \texttt{ESTADO\_SATURADO=1}. Cada curva coincide com a simulação ideal correspondente, mostrada em traço largo claro.
+
+\figura{0.95}{fig_hil_saturacao.pdf}{Transição $2 \to -0{,}5$ com saturação: estado do controlador atualizado com $u$ saturado e com $u$ não saturado (ensaios HIL)}{hil_saturacao}
+
+Com o valor saturado no estado, o controlador satura apenas uma amostra, mas a resposta apresenta uma longa cauda: $T_r = \SI{1,78}{\second}$ e $T_{acom} = \SI{3,50}{\second}$, sem sobressinal ($T_p$ indefinido). A recursão $u[k] = 0{,}8186\,u[k-1] + \dots$ passa a usar um histórico que não corresponde ao filtro linear $D(z)$. Com isso, o zero em $z=0{,}9512$ deixa de cancelar o polo da planta, e o modo lento $e^{-t}$ aparece na resposta. Com o valor não saturado no estado, o controlador permanece linear, a cauda desaparece e a acomodação ocorre em \SI{2,65}{\second}. Como $D(z)$ não tem integrador nem polo em $z=1$, seu estado interno é limitado e não há \textit{windup}. Por isso essa foi a estratégia adotada na versão final.
+
+\section{Desempenho temporal do laço HIL}
+
+A Figura~\ref{fig:hil_temporizacao} e a Tabela~\ref{tab:temporizacao} resumem a temporização medida nos três ensaios (1.923 amostras).
+
+\figura{0.95}{fig_hil_temporizacao.pdf}{Latência entre o \textit{tick} e o envio de $u[k]$ no microcontrolador e intervalo entre telemetrias observado no computador}{hil_temporizacao}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Indicadores de temporização do laço HIL}\label{tab:temporizacao}
+	\begin{tabular}{lc}
+		\toprule
+		\textbf{Indicador} & \textbf{Valor} \\
+		\midrule
+		Latência \textit{tick} $\to$ $u[k]$ enviado (média / máx.) & \SI{209}{\micro\second} / \SI{232}{\micro\second} \\
+		Tempo de resposta da planta no PC, `U' $\to$ `Y' (média / máx.) & \SI{0,37}{\milli\second} / \SI{3,2}{\milli\second} \\
+		Intervalo entre telemetrias no PC (média ± desvio) & \SI{49,98}{\milli\second} ± \SI{1,39}{\milli\second} \\
+		Intervalo entre telemetrias no PC (mín. / máx.) & \SI{46,5}{\milli\second} / \SI{53,0}{\milli\second} \\
+		\textit{Overruns} / medidas atrasadas / quadros inválidos no PC & 0 / 0 / 0 \\
+		\bottomrule
+	\end{tabular}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{table}
+
+A latência entre o processamento do \textit{tick} e a entrega de $u[k]$ ao \textit{buffer} de transmissão no microcontrolador é de cerca de \SI{0,2}{\milli\second}, ou \SI{0,4}{\percent} de $T_s$, e quase constante. Ela é dominada pelas operações em ponto flutuante emuladas por \textit{software} no AVR e pela cópia do quadro para o \textit{buffer}. A planta responde em menos de \SI{3,2}{\milli\second}, muito antes do \textit{tick} seguinte, e nenhuma medida chegou atrasada. A dispersão de $\pm\SI{1,4}{\milli\second}$ no intervalo observado pelo computador não indica variação de $T_s$: ela vem do agendamento das transferências USB e do sistema operacional na \textit{recepção}. No microcontrolador, a amostragem é dirigida pelo \textit{hardware} do Timer1, como confirma a ausência de \textit{overruns}, e o valor médio de \SI{49,98}{\milli\second} está dentro da tolerância do cristal/ressonador do Arduino.

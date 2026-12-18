@@ -1,0 +1,10 @@
+*.swp
+*~
+*.swo
+*.log
+
+/_minted-main
+main.*
+!main.tex
+.DS_Store
+main.pdf

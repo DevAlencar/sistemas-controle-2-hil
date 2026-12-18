@@ -1,0 +1,20 @@
+{
+  "n_amostras": 161,
+  "erros_quadro": 0,
+  "t_resposta_ms": {
+    "media": 0.3934208695812101,
+    "max": 2.943616000266047,
+    "n": 161
+  },
+  "saturacoes": 0,
+  "atrasos": 0,
+  "overruns": 0,
+  "latencia_us": {
+    "media": 211.527950310559,
+    "max": 228.0
+  },
+  "intervalo_pc_ms": {
+    "media": 49.979118918747645,
+    "desvio": 1.4356080346445512
+  }
+}

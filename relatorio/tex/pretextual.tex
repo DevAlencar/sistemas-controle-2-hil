@@ -1,0 +1,114 @@
+%--------------------------------------------------------------------------------
+% Capa
+%--------------------------------------------------------------------------------
+\begin{capa}
+    \setlength{\belowcaptionskip}{0pt}
+    \setlength{\abovecaptionskip}{0pt}
+    \setlength{\intextsep}{-18pt}
+        \begin{figure}[h]
+    		\begin{center}
+    		    \includegraphics[scale=.5]{img/NEW_LOGO_UNIVASF.jpg}
+    		\end{center}
+    	\end{figure}
+        \center
+    	{\ABNTEXchapterfont\large\imprimirinstituicao}
+
+    	\vspace*{2cm}
+    	    {\imprimirautor}
+    	\vspace*{2cm}
+        \begin{center}
+    		\ABNTEXchapterfont\bfseries\large\imprimirtitulo
+        \end{center}
+    	\vfill
+
+    	\ABNTEXchapterfont\bfseries\large\imprimirlocal\\
+    	\the\year
+
+    	\vspace*{1cm}
+\end{capa}
+
+%--------------------------------------------------------------------------------
+% Folha de rosto
+%--------------------------------------------------------------------------------
+\begin{folhaderosto}
+    \center
+    	{\ABNTEXchapterfont\large\imprimirinstituicao}
+
+		\vspace*{2cm}
+    	    {\imprimirautor}
+    	\vspace*{2cm}
+		\vspace*{\fill}
+
+		{\ABNTEXchapterfont\bfseries\large\imprimirtitulo}
+		\vspace*{\fill}
+
+		{\hspace{.45\textwidth}
+		\begin{minipage}{.5\textwidth}
+			\SingleSpacing
+			\imprimirpreambulo \\ \\
+
+			{\imprimirorientadorRotulo~\imprimirorientador\par}
+		\end{minipage}%
+		\vspace*{\fill}}%
+		\vspace*{\fill}
+			\ABNTEXchapterfont\bfseries\large\imprimirlocal\\
+			\the\year
+		\vspace*{1cm}
+\end{folhaderosto}
+
+%--------------------------------------------------------------------------------
+% Resumo
+%--------------------------------------------------------------------------------
+\setlength{\absparsep}{18pt}
+\begin{resumo}
+
+Este relatório descreve o projeto, a simulação e a implementação em \textit{hardware} de um controlador digital para a planta $G_p(s)=1/[s(s+1)]$, com requisitos de sobressinal máximo de \SI{16,3}{\percent} e tempo de pico de \SI{1}{\second} para degrau unitário. O controlador, um compensador de avanço de fase, foi projetado por emulação: o projeto é feito no plano $s$, incluindo um aproximante de Padé [0/1] (atraso de 1ª ordem) do atraso de meio período do segurador de ordem zero, e o resultado é discretizado pela transformação bilinear (Tustin) com período de amostragem $T_s=\SI{0,05}{\second}$. Mostra-se que a emulação que ignora o segurador leva a \SI{20,2}{\percent} de sobressinal, enquanto a emulação compensada atinge \SI{16,29}{\percent} e $T_p=\SI{1,00}{\second}$, com tempo de subida de \SI{0,45}{\second}, tempo de acomodação de \SI{2,25}{\second} e erro nulo em regime. A equação a diferenças resultante foi embarcada em um Arduino Uno, temporizada por interrupção do Timer1, enquanto a planta contínua é integrada em Python no computador, em uma arquitetura \textit{Hardware-in-the-Loop} com protocolo serial binário próprio. Em 1.923 amostras não houve perda de período, medida atrasada ou erro de quadro; a latência entre o processamento do \textit{tick} e a entrega de $u[k]$ ao \textit{buffer} de transmissão foi de \SI{209}{\micro\second} em média, e a saída obtida com o microcontrolador coincide com a resposta ideal com diferença máxima de $2{,}4\times10^{-7}$. Também foram analisados o efeito da saturação do atuador e a rejeição de perturbação de entrada: uma perturbação em degrau $d=3$ na entrada da planta leva a saída ao valor de regime teórico $y_{ss}=r+d/D(1)=0{,}4014$ (com $r=-0{,}5$), com erro $-d/D(1)=-0{,}901$, pois o controlador não tem ação integral.
+
+ \textbf{Palavras-chave}: controle digital; compensador de avanço; transformação bilinear; \textit{Hardware-in-the-Loop}; Arduino.
+
+\end{resumo}
+
+\begin{resumo}[Abstract]
+\begin{otherlanguage*}{english}
+
+This report presents the design, simulation and hardware implementation of a digital controller for the plant $G_p(s)=1/[s(s+1)]$, with a maximum overshoot of 16.3\,\% and a peak time of 1\,s for a unit step. A lead compensator was designed by emulation: the design is carried out in the $s$-plane, including a [0/1] Padé approximant (first-order lag) of the half-sample delay introduced by the zero-order hold, and then discretised with the bilinear (Tustin) transform using a sampling period of $T_s=0.05$\,s. Naive emulation, which ignores the hold, yields 20.2\,\% overshoot, whereas the compensated design achieves 16.29\,\% and $T_p=1.00$\,s, with 0.45\,s rise time, 2.25\,s settling time and zero steady-state error. The resulting difference equation runs on an Arduino Uno, timed by a Timer1 interrupt, while the continuous plant is integrated in Python on a computer in a Hardware-in-the-Loop setup with a custom binary serial protocol. Over 1,923 samples there were no missed periods, late measurements or frame errors; the mean latency from processing the timer tick to handing $u[k]$ to the transmit buffer was 209\,µs, and the microcontroller-controlled output matches the ideal response within $2.4\times10^{-7}$. Actuator saturation and input disturbance rejection were also analysed: a step disturbance $d=3$ at the plant input drives the output to the theoretical steady state $y_{ss}=r+d/D(1)=0.4014$ (with $r=-0.5$), i.e. an error of $-d/D(1)=-0.901$, since the controller has no integral action.
+
+	\vspace{\onelineskip}
+
+	\noindent
+	\textbf{Keywords}: digital control; lead compensator; bilinear transform; Hardware-in-the-Loop; Arduino.
+
+\end{otherlanguage*}
+\end{resumo}
+
+%---------------------------------------------------------------------------------
+% Listas
+%---------------------------------------------------------------------------------
+\begin{KeepFromToc}
+\pdfbookmark[0]{\listfigurename}{lof}
+\listoffigures
+\cleardoublepage
+
+\pdfbookmark[0]{\listtablename}{lot}
+\listoftables
+\cleardoublepage
+\end{KeepFromToc}
+
+\begin{siglas}
+	\item[A/D]   Conversor analógico-digital
+	\item[D/A]   Conversor digital-analógico
+	\item[EDO]   Equação diferencial ordinária
+	\item[HIL]   \textit{Hardware-in-the-Loop}
+	\item[ISR]   \textit{Interrupt Service Routine} (rotina de serviço de interrupção)
+	\item[LGR]   Lugar geométrico das raízes
+	\item[MA]    Malha aberta
+	\item[MF]    Malha fechada
+	\item[PWM]   \textit{Pulse Width Modulation}
+	\item[RK4]   Método de Runge--Kutta de 4ª ordem
+	\item[UART]  \textit{Universal Asynchronous Receiver-Transmitter}
+	\item[ZOH]   \textit{Zero-Order Hold} (segurador de ordem zero)
+\end{siglas}
+
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage

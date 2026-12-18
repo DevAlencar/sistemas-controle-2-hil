@@ -1,0 +1,137 @@
+\chapter{Implementação HIL no Arduino (Etapa 3)}\label{cap:implementacao}
+
+\section{Arquitetura}
+
+O controlador \eqref{eq:eqdif} é executado no Arduino Uno (ATmega328P, \SI{16}{\mega\hertz}), e a planta \eqref{eq:planta} é integrada em Python no computador. Os dois se comunicam pela UART do microcontrolador, exposta como porta USB (\texttt{/dev/ttyACM0}), a \SI{115200}{baud}, 8N1. A referência de tempo do sistema é exclusivamente o \textit{timer} do microcontrolador: o computador apenas reage às mensagens recebidas. Assim, a temporização é determinística e não depende do escalonador do sistema operacional.
+
+A Figura~\ref{fig:sequencia} mostra a sequência de eventos em um período de amostragem.
+
+\begin{figure}[!htb]
+	\centering
+	\caption{Sequência de eventos em um período de amostragem na arquitetura HIL (fora de escala)}\label{fig:sequencia}
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[>=Latex, font=\footnotesize]
+		% linhas de tempo
+		\draw[thick, ->] (0,3.2) node[left, align=right] {Arduino\\(Timer1)} -- (14,3.2) node[right] {$t$};
+		\draw[thick, ->] (0,0) node[left, align=right] {Computador\\(Python)} -- (14,0) node[right] {$t$};
+		% ticks
+		\foreach \x/\l in {0.5/{\textit{tick} $k$}, 12.5/{\textit{tick} $k+1$}}
+			\draw[very thick, blue!70!black] (\x,2.9) -- (\x,3.6) node[above] {\l};
+		\draw[<->] (0.5,4.25) -- node[fill=white] {$T_s = \SI{50}{\milli\second}$} (12.5,4.25);
+		% processamento no MCU
+		\draw[fill=blue!10] (0.6,3.0) rectangle (2.0,3.4) node[midway] {(2)(3)};
+		\draw[fill=blue!10] (2.1,3.0) rectangle (3.1,3.4) node[midway] {(5)};
+		% quadro U
+		\draw[->, thick, orange!80!black] (2.0,3.0) -- (3.0,0.05) node[pos=0.45, left=2pt, align=right] {(4) `U'\\$\{k,\,u[k]\}$};
+		% quadro T
+		\draw[->, thick, gray] (3.1,3.0) -- (4.6,0.05) node[pos=0.45, right=2pt, align=left] {`T'\\$\{k,r,y,u\}$};
+		% integração da planta
+		\draw[fill=orange!15] (3.0,-0.65) rectangle (6.8,-0.15) node[midway] {RK4: $y(t_k+T_s)$};
+		% quadro Y
+		\draw[->, thick, green!50!black] (6.8,0.05) -- (8.0,3.0) node[pos=0.5, right=2pt, align=left] {`Y'\\$\{k+1,\,y[k+1]\}$};
+		\node[gray, align=left, anchor=west] at (10.9,1.6) {\scriptsize folga até o próximo \textit{tick}\\\scriptsize ($\approx\SI{45}{\milli\second}$)};
+		% legenda
+		\node[align=center] at (7,-1.35) {\scriptsize (2) lê $y[k]$ \quad (3) calcula $u[k]$ \quad (4) atua: serial + PWM \quad (5) atualiza estados e envia telemetria};
+	\end{tikzpicture}}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{figure}
+
+\section{\textit{Firmware} do microcontrolador}
+
+\subsection{Temporização determinística}
+
+O Timer1 (16 bits) foi configurado no modo CTC (\textit{Clear Timer on Compare}), com \textit{prescaler} 256 \cite{atmega328p}:
+\begin{equation}
+	f_{tick} = \frac{f_{clk}}{N\,(1+\text{OCR1A})} = \frac{16\times10^{6}}{256\times(1+3124)} = \SI{20,000}{\hertz}
+	\;\Rightarrow\; T_s = \SI{50,000}{\milli\second}.
+\end{equation}
+A rotina de interrupção (ISR) apenas incrementa um contador de \textit{ticks} pendentes. O laço principal aguarda esse contador e, se encontrar mais de um \textit{tick} pendente, sinaliza \textit{overrun} (perda de período). Como o Timer1 é usado para a amostragem, a saída PWM foi colocada no pino 3, que pertence ao Timer2.
+
+\subsection{Ordem de execução}
+
+A cada interrupção, o laço principal executa rigorosamente a ordem exigida:
+\begin{enumerate}
+	\item aguarda a interrupção do \textit{timer} ($T_s$);
+	\item lê o ``sensor'', isto é, a última medida $y[k]$ recebida pela serial, e verifica se o índice da medida corresponde a $k$ (\textit{flag} de medida atrasada);
+	\item calcula $e[k]=r[k]-y[k]$ e $u[k]$ pela Equação~\eqref{eq:eqdif}, com saturação em $\pm U_{max}$;
+	\item envia $u[k]$ imediatamente ao atuador: o quadro `U' segue pela serial para a planta simulada, e o mesmo valor é aplicado ao PWM do pino 3 (mapeamento linear de $[-15, 15]$ para $[0, 255]$), como indicação física do esforço de controle;
+	\item somente depois de atuar, atualiza os estados $e[k-1]$ e $u[k-1]$ e transmite a telemetria $(k, r[k], y[k], u[k])$ no quadro `T'.
+\end{enumerate}
+
+As escritas seriais usam \texttt{Serial.write}, que copia os bytes para o \textit{buffer} de transmissão de 64 bytes e retorna sem esperar a transmissão. Como `U' e `T' somam 35 bytes, a escrita nunca bloqueia, e a telemetria não atrasa a atuação nem o período seguinte. A latência entre o início do processamento do \textit{tick} e o envio de $u[k]$ é medida com \texttt{micros()} e incluída na telemetria.
+
+\subsection{Tratamento da saturação}
+
+O compensador de avanço não possui integrador, logo não está sujeito a \textit{windup}. Avaliaram-se duas formas de atualizar o estado $u[k-1]$ quando há saturação: armazenar o valor saturado (efetivamente aplicado) ou o valor calculado antes da saturação. Os ensaios da Seção~\ref{sec:saturacao} mostraram que armazenar o valor saturado faz o controlador deixar de ser o filtro linear projetado, desfaz o cancelamento polo-zero em $z\approx0{,}951$ e expõe um modo lento. Por isso, a versão final armazena o valor \textbf{não saturado} \texttt{u\_calc}, enquanto a planta e a telemetria recebem o valor saturado. As duas estratégias convivem no mesmo código-fonte, selecionadas em tempo de compilação pela macro \texttt{ESTADO\_SATURADO}: o valor padrão 0 corresponde à versão final, e o valor 1, usado apenas no ensaio comparativo da Seção~\ref{sec:saturacao}, faz o estado guardar o valor saturado.
+
+\section{Protocolo serial}\label{sec:protocolo}
+
+Adotou-se um protocolo binário com quadros de tamanho fixo por tipo, mais compacto que texto ASCII (sem conversão de \textit{float} para texto no AVR) e com detecção de erro. Cada quadro tem a forma
+\begin{center}
+	\texttt{0xA5 0x5A} $\mid$ \texttt{tipo} (1 byte) $\mid$ \texttt{carga útil} $\mid$ \texttt{checksum} (1 byte),
+\end{center}
+em que o \textit{checksum} é a soma, módulo 256, do byte de tipo e dos bytes da carga útil. Os campos estão em \textit{little-endian}, ordem nativa tanto do AVR quanto do x86, e os números reais são IEEE-754 de 32 bits. A Tabela~\ref{tab:protocolo} lista os quadros.
+
+\begin{table}[!htb]
+	\centering
+	\caption{Quadros do protocolo serial}\label{tab:protocolo}
+	\resizebox{\textwidth}{!}{%
+	\begin{tabular}{cclc}
+		\toprule
+		\textbf{Tipo} & \textbf{Sentido} & \textbf{Carga útil} & \textbf{Bytes} \\
+		\midrule
+		`U' & MCU $\to$ PC & \texttt{uint32 k; float u} --- ação de controle $u[k]$ & 12 \\
+		`T' & MCU $\to$ PC & \texttt{uint32 k; float r, y, u; uint16 lat\_us; uint8 flags} & 23 \\
+		`H' & MCU $\to$ PC & --- (pronto, após \textit{reset}) & 4 \\
+		`Y' & PC $\to$ MCU & \texttt{uint32 k; float y} --- medida $y[k]$ da planta & 12 \\
+		`R' & PC $\to$ MCU & \texttt{float r} --- nova referência (vale a partir do próximo \textit{tick}) & 8 \\
+		`S' & PC $\to$ MCU & --- inicia: zera $k$, os estados e o \textit{timer} & 4 \\
+		`P' & PC $\to$ MCU & --- para o laço de controle & 4 \\
+		\bottomrule
+	\end{tabular}}
+	\legend{\textbf{Fonte:} Os autores (2026). \textit{Flags}: bit 0 = $u$ saturado; bit 1 = medida atrasada; bit 2 = \textit{overrun}.}
+\end{table}
+
+Os dois lados usam máquinas de estado que buscam a sequência de sincronismo, conferem o tamanho esperado para o tipo e validam o \textit{checksum}. Quadros inválidos (tipo desconhecido ou \textit{checksum} incorreto) são descartados nos dois lados; no computador, são também contabilizados, e o total é registrado nas estatísticas de cada ensaio. No microcontrolador, um quadro `Y' descartado aparece indiretamente como medida atrasada no \textit{tick} seguinte. O índice $k$ nos quadros `U' e `Y' permite ao microcontrolador detectar medidas que não chegaram a tempo e ao computador associar cada medida à amostra correta.
+
+\section{Planta HIL e monitor em Python}
+
+O script \texttt{hil\_planta.py} (Apêndice~\ref{ap:python}) tem duas \textit{threads}:
+
+\begin{itemize}
+	\item \textbf{\textit{Thread} da planta (sensível ao tempo).} Lê continuamente a serial. Ao receber `U'$\{k,u[k]\}$, mantém $u[k] + d[k]$ constante (ZOH), em que $d$ é uma perturbação de entrada opcional, e integra o modelo em espaço de estados
+	\begin{equation}
+		\dot{x}_1 = x_2, \qquad \dot{x}_2 = -x_2 + u, \qquad y = x_1,
+	\end{equation}
+	que corresponde a $G_p(s)=1/[s(s+1)]$, de $t_k$ a $t_k+T_s$, por Runge--Kutta de 4ª ordem com 20 subpassos de \SI{2,5}{\milli\second}. Em seguida, devolve `Y'$\{k+1,\,y[k+1]\}$. Mudanças de referência programadas são enviadas no mesmo pacote de bytes, para valerem exatamente na amostra $k+1$. A planta é integrada como EDO contínua, e não pela própria $G_p(z)$, para que a comparação com a Etapa 2 seja uma verificação independente da discretização.
+	\item \textbf{\textit{Thread} principal (monitor).} Recebe a telemetria `T' por uma fila e atualiza, a cada \SI{100}{\milli\second}, um gráfico Matplotlib (\texttt{FuncAnimation}) com: (i) $r[k]$ e $y[k]$; e (ii) $u[k]$ com os limites de saturação e as amostras saturadas destacadas. Pelo teclado é possível alterar a referência ($\uparrow/\downarrow$ ou \texttt{+}/\texttt{-}: $\pm0{,}5$), ligar e desligar uma perturbação de entrada (\texttt{d}), salvar o registro (\texttt{s}) e sair (\texttt{q}). Esses comandos são usados na demonstração em vídeo.
+\end{itemize}
+
+Todas as amostras de telemetria são gravadas em CSV, com o instante de chegada medido no computador, para a análise posterior feita por \texttt{etapa3\_comparacao.py}. Junto de cada CSV é gravado um arquivo \texttt{<nome>\_stats.json} com as estatísticas do ensaio: número de amostras, quadros inválidos recebidos pelo computador, tempo de resposta da planta (`U' $\to$ `Y', média e máximo), número de amostras saturadas, medidas atrasadas, \textit{overruns} e latência no microcontrolador.
+
+\section{Procedimento de execução}
+
+Os comandos abaixo, executados em \texttt{codigo/python/}, reproduzem todos os resultados: Etapas 1 e 2 (que também geram \texttt{controller\_params.h}); gravação da variante \texttt{ESTADO\_SATURADO=1} e ensaio comparativo da Seção~\ref{sec:saturacao}, com o perfil de $r$ e $d$ do Experimento 2; gravação da versão final e os dois experimentos; e a comparação do Capítulo~\ref{cap:resultados}. Cada ensaio grava em \texttt{codigo/dados/} o CSV e o \texttt{\_stats.json}. Como \texttt{arduino-cli upload} grava o último binário compilado, cada gravação deve ser precedida da compilação da versão desejada.
+
+\begin{minted}[bgcolor=bg, fontsize=\footnotesize, breaklines]{bash}
+python etapa1_2_projeto_simulacao.py
+# Variante com estado saturado (somente para a Seção 6.3)
+arduino-cli compile --fqbn arduino:avr:uno \
+    --build-property "compiler.cpp.extra_flags=-DESTADO_SATURADO=1" \
+    ../firmware/hil_controlador
+arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ../firmware/hil_controlador
+python hil_planta.py --duracao 44 --perfil "0:1,8:2,16:-0.5" \
+    --perturbacao "24:36:3" --sem-grafico \
+    --csv hil_setpoint_perturbacao_estado_saturado.csv
+# Versão final (ESTADO_SATURADO = 0, padrão)
+arduino-cli compile --fqbn arduino:avr:uno ../firmware/hil_controlador
+arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ../firmware/hil_controlador
+# Experimento 1: degrau unitário
+python hil_planta.py --duracao 8 --perfil "0:1" --sem-grafico --csv hil_degrau.csv
+# Experimento 2: referência variável, saturação e perturbação de entrada
+python hil_planta.py --duracao 44 --perfil "0:1,8:2,16:-0.5" \
+    --perturbacao "24:36:3" --sem-grafico --csv hil_setpoint_perturbacao.csv
+python etapa3_comparacao.py
+\end{minted}
+
+Por fim, \texttt{python hil\_planta.py}, sem argumentos, abre o modo interativo com o monitor em tempo real.

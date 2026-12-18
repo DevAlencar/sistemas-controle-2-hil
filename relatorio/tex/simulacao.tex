@@ -1,0 +1,50 @@
+\chapter{Resposta temporal simulada -- referência ideal (Etapa 2)}\label{cap:simulacao}
+
+\section{Procedimento}
+
+A biblioteca \texttt{python-control} não simula diretamente um laço híbrido (controlador discreto e planta contínua). Como, nos instantes de amostragem, a planta precedida de ZOH é descrita exatamente por $G_p(z)$ \eqref{eq:gpz}, a resposta de referência foi obtida no domínio discreto, em quatro passos implementados nos scripts \texttt{projeto.py} e \texttt{etapa1\_2\_projeto\_simulacao.py}:
+
+\begin{enumerate}
+	\item \textbf{Malha discreta.} Formou-se $T(z) = \dfrac{D(z)G_p(z)}{1+D(z)G_p(z)}$ com \texttt{control.feedback(D*Gz, 1)}.
+	\item \textbf{Simulação pela equação a diferenças.} A função \texttt{simula\_malha\_discreta} executa, amostra a amostra, a mesma lei de controle \eqref{eq:eqdif} do \textit{firmware}, inclusive a saturação, e a equação a diferenças da planta,
+	\begin{equation}
+		y[k+1] = 1{,}951229\,y[k] - 0{,}951229\,y[k-1] + 0{,}0012294\,u[k] + 0{,}0012091\,u[k-1].
+	\end{equation}
+	Essa forma permite reproduzir no computador qualquer perfil de referência e de perturbação usado nos ensaios HIL.
+	\item \textbf{Verificação cruzada.} A saída do item 2 foi comparada com a obtida pela função \texttt{step\_response} do \texttt{python-control}; a diferença máxima foi de $3{,}6\times10^{-13}$, o que valida a implementação.
+	\item \textbf{Extração automática das métricas.} A função \texttt{metricas} calcula, a partir dos vetores $(t,y)$, as métricas de um degrau de $y_0=y[0]$ para a referência $r$, adotando como valor final a própria referência $r$ (a malha é do tipo 1): o sobressinal $M_p = (y_{max}-r)/(r-y_0)\times\SI{100}{\percent}$; o tempo de pico $T_p$, instante de $y_{max}$; o tempo de subida $T_r$, de \SI{10}{\percent} a \SI{90}{\percent} da amplitude $r-y_0$, com interpolação linear entre amostras; o tempo de acomodação, definido como o primeiro instante a partir do qual a saída permanece na faixa $|y-r| \leq 0{,}02\,|r-y_0|$, isto é, $\pm\SI{2}{\percent}$ da amplitude do degrau em torno de $r$; e o erro em regime permanente, $e_{ss} = r - \bar{y}$, com $\bar{y}$ igual à média dos últimos \SI{10}{\percent} das amostras. $T_p$ fica indefinido quando não há sobressinal ($M_p=0$), e $T_r$, quando a saída não cruza o nível de \SI{90}{\percent} na janela analisada.
+\end{enumerate}
+
+Como a saída só é conhecida nos instantes $kT_s$, $T_p$ e $T_{acom}$ têm resolução de $T_s = \SI{0,05}{\second}$.
+
+\section{Resultado}
+
+A Figura~\ref{fig:degrau_ideal} mostra a resposta ao degrau unitário em malha fechada e o sinal de controle correspondente. A Tabela~\ref{tab:metricas_ideal} resume as métricas extraídas.
+
+\figura{0.95}{fig_degrau_ideal.pdf}{Resposta ao degrau unitário da malha discreta $D(z)G_p(z)$ (referência ideal) e sinal de controle $u[k]$}{degrau_ideal}
+
+\begin{table}[!htb]
+	\centering
+	\caption{Métricas de desempenho extraídas automaticamente (degrau unitário, janela de \SI{8}{\second})}\label{tab:metricas_ideal}
+	\resizebox{\textwidth}{!}{%
+	\begin{tabular}{lcccc}
+		\toprule
+		\textbf{Métrica} & \textbf{Especificação} & \textbf{Discreto (projeto)} & \textbf{Emulação ingênua} & \textbf{Contínuo $C(s)G_p(s)$} \\
+		\midrule
+		$M_p$ (\%)            & $\leq 16{,}3$ & \textbf{16,29} & 20,18 & 12,81 \\
+		$T_p$ (s)             & 1,00          & \textbf{1,00}  & 0,95  & 1,03 \\
+		$T_r$ 10--90\,\% (s)  & --            & 0,452          & 0,431 & 0,476 \\
+		$T_{acom}$ ±2\,\% (s) & --            & 2,25           & 2,35  & 1,60 \\
+		$e_{ss}$              & --            & $-3{,}9\times10^{-7}$ & $9{,}0\times10^{-7}$ & $-2{,}6\times10^{-7}$ \\
+		\bottomrule
+	\end{tabular}}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{table}
+
+As duas especificações são atendidas: $M_p = \SI{16,29}{\percent}$ e $T_p = \SI{1,00}{\second}$. O erro em regime ao degrau é nulo em teoria, pois a malha é do tipo 1 (o integrador da planta é preservado em $z=1$). O resíduo de $-3{,}9\times10^{-7}$, calculado com a média dos últimos \SI{0,8}{\second} de uma janela de \SI{8}{\second} (a mesma do ensaio HIL do Capítulo~\ref{cap:resultados}), deve-se ao transitório oscilatório dos polos dominantes ($|z|=0{,}913$), que ainda não se extinguiu totalmente na janela de média. O quase-cancelamento polo-zero em $z\approx 0{,}9512$ (polo de malha fechada em $0{,}951217$ contra o zero em $0{,}951220$) deixa um modo lento de resíduo da ordem de $10^{-4}$, cuja contribuição na janela de média é ainda menor, cerca de $4\times10^{-8}$. O pico de controle é $u[0] = \num{12,38}$, abaixo do limite de saturação.
+
+\section{Efeito da compensação do ZOH no projeto por emulação}\label{sec:ingenua}
+
+A Figura~\ref{fig:emulacao_ingenua} compara três casos: o laço contínuo $C(s)G_p(s)$ com o controlador da Equação~\eqref{eq:cs}; a emulação ingênua, projetada sem considerar o ZOH; e a emulação com o aproximante de Padé [0/1] (atraso de 1ª ordem) do ZOH. A emulação ingênua posiciona os polos contínuos exatamente em $s_d$, mas o atraso do segurador desloca os polos discretos para uma região menos amortecida, e o sobressinal sobe para \SI{20,2}{\percent}, violando a especificação. Incluir $G_h(s) \approx 40/(s+40)$ no projeto acrescenta os \SI{4,7}{\degree} de avanço de fase necessários, deslocando o polo do compensador de $3{,}628$ para $3{,}990$, e recupera exatamente o comportamento especificado no sistema amostrado. O laço contínuo com esse mesmo $C(s)$, que não tem o atraso do ZOH, apresenta naturalmente menos sobressinal (\SI{12,8}{\percent}).
+
+\figura{0.95}{fig_emulacao_ingenua.pdf}{Efeito de compensar o atraso do ZOH no projeto por emulação}{emulacao_ingenua}

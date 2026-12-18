@@ -1,0 +1,33 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# Artefatos de compilação LaTeX
+relatorio/*.aux
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.brf
+relatorio/*.idx
+relatorio/*.ilg
+relatorio/*.ind
+relatorio/*.lof
+relatorio/*.lot
+relatorio/*.loq
+relatorio/*.log
+relatorio/*.mw
+relatorio/*.out
+relatorio/*.toc
+relatorio/*.pyg
+relatorio/_minted-*/
+relatorio/main.pdf
+
+# Build do firmware
+codigo/firmware/**/build/
+
+# Pacote gerado e registros de testes interativos
+codigo_fontes.zip
+codigo/dados/teste_interativo*
+
+# Enunciado (não versionado)
+Documento sem título.pdf

@@ -1,0 +1,113 @@
+\chapter{Projeto do controlador discreto (Etapa 1)}\label{cap:projeto}
+
+\section{Estratégia: emulação com compensação do segurador}
+
+Adotou-se o projeto por emulação \cite{franklin1998}: projeta-se um controlador contínuo $C(s)$ e obtém-se $D(z)$ por uma transformação $s \leftrightarrow z$, aqui a transformação bilinear (Tustin),
+\begin{equation}
+	s \;\leftarrow\; \frac{2}{T_s}\,\frac{z-1}{z+1},
+	\label{eq:tustin}
+\end{equation}
+que mapeia o semiplano esquerdo de $s$ no interior do círculo unitário, preserva a estabilidade e o ganho DC. A limitação conhecida da emulação é que o controlador contínuo ignora o atraso de aproximadamente $T_s/2$ introduzido pelo ZOH, o que reduz a margem de fase e aumenta o sobressinal. Para contornar isso, o projeto em $s$ foi feito sobre a planta aumentada com o aproximante de Padé [0/1] (atraso de 1ª ordem) do retardo de $T_s/2$ \cite{franklin1998}:
+\begin{equation}
+	G_h(s) \approx e^{-sT_s/2} \approx \frac{2/T_s}{s + 2/T_s} = \frac{40}{s+40}.
+	\label{eq:pade}
+\end{equation}
+
+O controlador é um compensador de avanço de fase,
+\begin{equation}
+	C(s) = K\,\frac{s+a}{s+b}, \qquad b > a.
+\end{equation}
+Como a planta é do tipo 1, o erro em regime ao degrau já é nulo sem ação integral; o avanço é necessário porque o ganho proporcional sozinho não posiciona os polos em $s_d$. Com controle proporcional, os polos de malha fechada ficam sobre a reta $\sigma=-0{,}5$, enquanto a especificação exige $\sigma=-1{,}814$.
+
+\section{Cálculo do compensador contínuo}
+
+\textbf{Zero do compensador.} Escolheu-se $a = 1$, cancelando o polo da planta em $s=-1$. Assim, a função de malha aberta considerada no projeto passa a ser
+\begin{equation}
+	L(s) = C(s)\,G_h(s)\,G_p(s) = \frac{40\,K}{s\,(s+b)\,(s+40)}.
+\end{equation}
+
+\textbf{Polo do compensador (condição de ângulo).} Para que $s_d$ pertença ao lugar das raízes, $\angle L(s_d) = -\SI{180}{\degree}$:
+\begin{equation}
+	-\angle s_d - \angle(s_d+40) - \angle(s_d+b) = -\SI{180}{\degree}.
+\end{equation}
+Para $s_d = -1{,}8140 + j\,3{,}1416$, obtêm-se
+\begin{equation}
+	\angle s_d = \SI{120,003}{\degree}, \qquad
+	\angle(s_d + 40) = \arctan\!\big(3{,}1416/38{,}186\big) = \SI{4,703}{\degree},
+\end{equation}
+sendo este último justamente a contribuição de fase do ZOH. Assim,
+\begin{equation}
+	\begin{aligned}
+	\angle(s_d+b) &= \SI{180}{\degree} - \SI{120,003}{\degree} - \SI{4,703}{\degree} = \SI{55,294}{\degree}, \\
+	b &= 1{,}8140 + \frac{3{,}1416}{\tan \SI{55,294}{\degree}} = 1{,}8140 + 2{,}1758 = 3{,}9898.
+	\end{aligned}
+\end{equation}
+
+\textbf{Ganho (condição de módulo).} $|L(s_d)| = 1$:
+\begin{equation}
+	K = \frac{|s_d|\,|s_d+b|\,|s_d+40|}{40} = \frac{3{,}6277 \times 3{,}8215 \times 38{,}315}{40} = 13{,}279.
+\end{equation}
+
+Portanto,
+\begin{equation}
+	C(s) = 13{,}279\,\frac{s+1}{s+3{,}9898}.
+	\label{eq:cs}
+\end{equation}
+
+Para comparação, sem a aproximação \eqref{eq:pade} (emulação ingênua), a condição de ângulo daria $\angle(s_d+b)=\SI{60}{\degree}$, $b = 2\zeta\omega_n = 3{,}628$ e $K = \omega_n^2 = 13{,}160$; isto é, os polos de malha fechada contínuos seriam exatamente $s_d$, mas o sistema amostrado teria sobressinal maior que o especificado (Seção~\ref{sec:ingenua}).
+
+\section{Discretização do controlador por Tustin}
+
+Substituindo \eqref{eq:tustin}, com $2/T_s = 40$, em \eqref{eq:cs}:
+\begin{equation}
+	\begin{aligned}
+	D(z) &= K\,\frac{40\frac{z-1}{z+1} + 1}{40\frac{z-1}{z+1} + b}
+	      = K\,\frac{41\,z - 39}{(40+b)\,z - (40-b)} \\
+	     &= \frac{41K}{40+b}\cdot\frac{z - \frac{39}{41}}{z - \frac{40-b}{40+b}}.
+	\end{aligned}
+\end{equation}
+Numericamente, com $K = 13{,}279$ e $b = 3{,}9898$:
+\begin{equation}
+	D(z) = 12{,}3767\,\frac{z - 0{,}95122}{z - 0{,}81860}
+	\quad\Longleftrightarrow\quad
+	\boxed{\;D(z) = \frac{12{,}376716 - 11{,}772974\,z^{-1}}{1 - 0{,}818602\,z^{-1}}\;}
+	\label{eq:dz}
+\end{equation}
+
+O zero de $D(z)$ em $z = 39/41 = 0{,}951220$ praticamente coincide com o polo da planta discreta em $e^{-T_s} = 0{,}951229$: o cancelamento feito em $s$ é preservado em $z$ como um quase-cancelamento. O ganho DC do controlador é $D(1) = 0{,}60374/0{,}18140 = 3{,}328$, igual a $C(0) = K/b$, como esperado da transformação bilinear.
+
+\section{Equação a diferenças}\label{sec:eqdif}
+
+Escrevendo \eqref{eq:dz} como $U(z)\,(1 + a_1 z^{-1}) = E(z)\,(b_0 + b_1 z^{-1})$ e aplicando a transformada $\mathcal{Z}$ inversa, obtém-se a lei de controle programada no microcontrolador, com $e[k] = r[k]-y[k]$:
+\begin{equation}
+	\boxed{\;u[k] = 0{,}818602\,u[k-1] + 12{,}376716\,e[k] - 11{,}772974\,e[k-1]\;}
+	\label{eq:eqdif}
+\end{equation}
+com $b_0 = 12{,}376716$, $b_1 = -11{,}772974$ e $a_1 = -0{,}818602$. Os coeficientes são exportados automaticamente pelo script da Etapa 1 para o arquivo \texttt{controller\_params.h} do \textit{firmware} (Apêndice~\ref{ap:firmware}), o que evita erros de transcrição. A saída é limitada a $|u[k]| \leq U_{max} = 15$, valor adotado para o atuador virtual; na resposta ao degrau unitário, o pico de controle é $u[0] = b_0 = 12{,}38$, portanto sem saturação.
+
+\section{Análise no plano discreto: lugar das raízes}
+
+Com $D(z)$ fixado, a equação característica de malha fechada é $1 + D(z)G_p(z) = 0$:
+\begin{equation}
+	(z-0{,}81860)(z-1)(z-0{,}951229) + 12{,}3767\,(z-0{,}95122)(0{,}0012294\,z + 0{,}0012091) = 0,
+\end{equation}
+cujas raízes são
+\begin{equation}
+	z_{1,2} = 0{,}90170 \pm j\,0{,}14323 \quad (|z| = 0{,}9130), \qquad z_3 = 0{,}95122.
+\end{equation}
+Os polos complexos estão praticamente sobre $z_d = 0{,}9020 \pm j\,0{,}1429$ \eqref{eq:zd}, e o polo real $z_3$ é cancelado pelo zero de malha fechada em $0{,}95122$ (herdado de $D(z)$), de modo que não afeta a resposta à referência. O segundo zero de malha fechada, em $z=-0{,}9835$, está próximo de $z=-1$ e tem efeito desprezível em baixas frequências.
+
+A Figura~\ref{fig:lgr} mostra o lugar geométrico das raízes (LGR) de $k\,D(z)G_p(z)$ para $k \geq 0$. O detalhe do LGR confirma que, para $k = 1$, os ramos complexos cruzam a curva de amortecimento constante $\zeta = 0{,}5$ no ponto desejado $z_d$.
+
+\figura{1.0}{fig_lgr_z.pdf}{Lugar das raízes de $k\,D(z)G_p(z)$ no plano $z$, com a curva $\zeta=0{,}5$ e os polos de malha fechada para $k=1$}{lgr}
+
+\section{Análise em frequência}
+
+A Figura~\ref{fig:bode} apresenta a resposta em frequência de malha aberta $D(e^{j\omega T_s})G_p(e^{j\omega T_s})$ até a frequência de Nyquist $\omega_s/2 = \pi/T_s$, junto com a do sistema contínuo $C(s)G_p(s)$. As margens do sistema discreto são:
+\begin{itemize}
+	\item margem de fase $M_\phi = \SI{51,6}{\degree}$ em $\omega_c = \SI{2,74}{\radian\per\second}$;
+	\item margem de ganho $MG = \SI{21,7}{\decibel}$ em $\omega = \SI{12,29}{\radian\per\second}$.
+\end{itemize}
+A margem de fase próxima de \SI{50}{\degree} é coerente com $\zeta \approx M_\phi/100 \approx 0{,}5$. A diferença entre as curvas de fase discreta e contínua em altas frequências é o atraso do ZOH, compensado no projeto pela aproximação \eqref{eq:pade}.
+
+\figura{0.9}{fig_bode.pdf}{Resposta em frequência de malha aberta do sistema discreto e do sistema contínuo equivalente}{bode}

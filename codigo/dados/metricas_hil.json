@@ -1,0 +1,100 @@
+{
+  "degrau": {
+    "ideal": {
+      "Mp_pct": 16.286529615197697,
+      "Tp_s": 1.0,
+      "Tr_s": 0.4523517458594473,
+      "Tacom_s": 2.25,
+      "ess": -3.875832970123838e-07
+    },
+    "hil": {
+      "Mp_pct": 16.286550000000013,
+      "Tp_s": 1.0,
+      "Tr_s": 0.45235166646409763,
+      "Tacom_s": 2.25,
+      "ess": -3.799999999110071e-07
+    },
+    "max_erro_y": 2.3612079114165851e-07,
+    "max_erro_u": 1.7878948019856011e-06
+  },
+  "setpoint": {
+    "trechos": [
+      {
+        "Mp_pct": 16.286550000000013,
+        "Tp_s": 1.0,
+        "Tr_s": 0.45235166646409763,
+        "Tacom_s": 2.25,
+        "ess": -5.600000001493299e-07,
+        "t_ini": 0.0,
+        "de": 0.0,
+        "para": 1.0,
+        "n_saturadas": 0
+      },
+      {
+        "Mp_pct": 16.28653218246454,
+        "Tp_s": 1.0,
+        "Tr_s": 0.4523517558858103,
+        "Tacom_s": 2.25,
+        "ess": -5.750000000581679e-07,
+        "t_ini": 8.0,
+        "de": 0.99999952,
+        "para": 2.0,
+        "n_saturadas": 0
+      },
+      {
+        "Mp_pct": 4.217577643515535,
+        "Tp_s": 1.1499999999999986,
+        "Tr_s": 0.5816432251275485,
+        "Tacom_s": 2.6499999999999986,
+        "ess": -0.0003136362500000267,
+        "t_ini": 16.0,
+        "de": 1.9999995,
+        "para": -0.5,
+        "n_saturadas": 5
+      }
+    ],
+    "perturbacao": {
+      "t_ini_s": 24.0,
+      "t_fim_s": 35.95,
+      "r": -0.5,
+      "amp": 3.0,
+      "D1": 3.3282747303629443,
+      "y_ss_teorico": 0.4013678986989315,
+      "e_ss_teorico": -0.9013678986989315,
+      "y_fim_perturbacao": 0.40136215,
+      "y_fim_perturbacao_ideal": 0.40136246218388133,
+      "tau_convergencia_s": 1.0049112962181443,
+      "tau_convergencia_ideal_s": 1.0045530235734195
+    },
+    "max_erro_y": 6.879221588484974e-07,
+    "n_saturadas": 5,
+    "trecho_estado_saturado": {
+      "Mp_pct": 0.0,
+      "Tp_s": NaN,
+      "Tr_s": 1.7802523148628564,
+      "Tacom_s": 3.5,
+      "ess": -0.0008670443750000145,
+      "n_saturadas": 1
+    }
+  },
+  "temporizacao": {
+    "lat_media_us": 208.69890795631827,
+    "lat_max_us": 232.0,
+    "periodo_pc_media_ms": 49.97981145833333,
+    "periodo_pc_desvio_ms": 1.38829459862711,
+    "periodo_pc_min_ms": 46.46400000000028,
+    "periodo_pc_max_ms": 52.98400000000214,
+    "n_amostras": 1923,
+    "atrasos": 0,
+    "overruns": 0,
+    "ensaios_com_stats": [
+      "hil_degrau.csv",
+      "hil_setpoint_perturbacao.csv",
+      "hil_setpoint_perturbacao_estado_saturado.csv"
+    ],
+    "ensaios_sem_stats": [],
+    "erros_quadro_total": 0,
+    "t_resposta_media_ms": 0.37362515756904674,
+    "t_resposta_max_ms": 3.181314999892493
+  }
+}

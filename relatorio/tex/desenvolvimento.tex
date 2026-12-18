@@ -1,0 +1,101 @@
+\chapter{Modelagem, especificações e discretização}\label{cap:modelagem}
+
+\section{Diagrama de blocos do sistema}
+
+A Figura~\ref{fig:diagrama} mostra o sistema de controle digital com realimentação unitária considerado. O erro $e[k]=r[k]-y[k]$ é processado pelo controlador digital $D(z)$, cuja saída $u[k]$ é convertida em sinal contínuo $u(t)$ pelo D/A, que mantém o valor durante o período $T_s$ (ZOH). A saída $y(t)$ da planta é amostrada pelo A/D nos instantes $t=kT_s$. Na implementação HIL (Capítulo~\ref{cap:implementacao}), o A/D e o D/A são substituídos pela troca de mensagens seriais, e o bloco $G_p(s)$ é integrado numericamente no computador.
+
+\begin{figure}[!htb]
+	\centering
+	\caption{Diagrama de blocos do sistema de controle digital com realimentação unitária}\label{fig:diagrama}
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}[>=Latex, node distance=1.3cm,
+		bloco/.style={draw, thick, minimum height=1.0cm, minimum width=1.5cm, align=center, fill=white},
+		soma/.style={draw, thick, circle, inner sep=0pt, minimum size=0.55cm}]
+		\node (r) {$r[k]$};
+		\node[soma, right=0.9cm of r] (s) {};
+		\node[bloco, right=1.3cm of s, fill=blue!6] (D) {Controlador\\$D(z)$};
+		\node[bloco, right=1.3cm of D] (DA) {D/A\\(ZOH)};
+		\node[bloco, right=1.3cm of DA, fill=orange!8] (G) {Planta\\$G_p(s)$};
+		\node[right=0.9cm of G] (y) {$y(t)$};
+		\node[bloco, below=0.8cm of DA] (AD) {A/D\\($T_s$)};
+		\draw[->, thick] (r) -- (s) node[pos=0.8, above] {\scriptsize $+$};
+		\draw[->, thick] (s) -- node[above] {$e[k]$} (D);
+		\draw[->, thick] (D) -- node[above] {$u[k]$} (DA);
+		\draw[->, thick] (DA) -- node[above] {$u(t)$} (G);
+		\draw[->, thick] (G) -- coordinate (m) (y);
+		\draw[->, thick] (m) |- (AD);
+		\draw[->, thick] (AD) -| node[pos=0.25, below] {$y[k]$} (s) node[pos=0.95, left] {\scriptsize $-$};
+		\node[draw, dashed, gray, inner sep=4pt, fit=(s)(D), label={[gray]above:\scriptsize Arduino Uno}] {};
+		\node[draw, dashed, gray, inner sep=4pt, fit=(G), label={[gray]above:\scriptsize computador (Python)}] {};
+	\end{tikzpicture}}
+	\legend{\textbf{Fonte:} Os autores (2026).}
+\end{figure}
+
+\section{Especificações e polos dominantes desejados}
+
+Para um sistema de segunda ordem padrão, o sobressinal percentual e o tempo de pico relacionam-se com o fator de amortecimento $\zeta$ e com a frequência natural $\omega_n$ por \cite{nise2017,ogata1995}
+\begin{equation}
+	M_p = e^{-\zeta\pi/\sqrt{1-\zeta^2}}, \qquad T_p = \frac{\pi}{\omega_d} = \frac{\pi}{\omega_n\sqrt{1-\zeta^2}}.
+\end{equation}
+Isolando $\zeta$:
+\begin{equation}
+	\zeta = \frac{-\ln M_p}{\sqrt{\pi^2 + \ln^2 M_p}} = \frac{-\ln 0{,}163}{\sqrt{\pi^2 + \ln^2 0{,}163}} = \frac{1{,}8140}{3{,}6277} = 0{,}5000.
+\end{equation}
+Logo, a especificação de \SI{16,3}{\percent} corresponde praticamente a $\zeta = 0{,}5$ ($\zeta = 0{,}50004$). Do tempo de pico:
+\begin{equation}
+	\omega_d = \frac{\pi}{T_p} = \SI{3,1416}{\radian\per\second}, \qquad
+	\omega_n = \frac{\omega_d}{\sqrt{1-\zeta^2}} = \frac{3{,}1416}{0{,}8660} = \SI{3,6277}{\radian\per\second}.
+\end{equation}
+Os polos dominantes desejados no plano $s$ são, então,
+\begin{equation}
+	s_d = -\zeta\omega_n \pm j\omega_d = -1{,}8140 \pm j\,3{,}1416,
+	\label{eq:sd}
+\end{equation}
+e, para $T_s = \SI{0,05}{\second}$, seus correspondentes no plano $z$ pelo mapeamento $z = e^{sT_s}$ são
+\begin{equation}
+	z_d = e^{s_d T_s} = e^{-0{,}0907}\,\angle\,{\pm 0{,}1571\,\text{rad}} = 0{,}9020 \pm j\,0{,}1429, \qquad |z_d| = 0{,}9133.
+	\label{eq:zd}
+\end{equation}
+Esses valores também orientam a métrica de acomodação esperada: pelo critério de \SI{2}{\percent}, $T_{acom} \approx 4/(\zeta\omega_n) = \SI{2,2}{\second}$.
+
+\section{Escolha do período de amostragem}\label{sec:ts}
+
+A faixa sugerida é $T_s \in [0{,}05;\,0{,}1]$\,s. Escolheu-se $T_s = \SI{0,05}{\second}$ ($f_s = \SI{20}{\hertz}$) pelos seguintes critérios:
+
+\begin{enumerate}
+	\item \textbf{Amostras por ciclo amortecido.} O período da oscilação amortecida é $2\pi/\omega_d = \SI{2}{\second}$, o que resulta em 40 amostras por ciclo, acima das 8 a 10 normalmente recomendadas \cite{astrom1997,ogata1995}. Durante o tempo de subida (\SI{0,45}{\second}) há cerca de 9 amostras.
+	\item \textbf{Relação com a banda passante.} A banda passante de malha fechada de um sistema de segunda ordem com $\zeta=0{,}5$ é
+	\begin{equation}
+		\omega_B = \omega_n\sqrt{1-2\zeta^2+\sqrt{4\zeta^4-4\zeta^2+2}} = 1{,}272\,\omega_n = \SI{4,61}{\radian\per\second}.
+	\end{equation}
+	Com $\omega_s = 2\pi/T_s = \SI{125,7}{\radian\per\second}$, tem-se $\omega_s/\omega_B \approx 27$, dentro da faixa de 20 a 40 recomendada por \citeonline{franklin1998} para que o controle digital tenha desempenho próximo do contínuo. Com $T_s=\SI{0,1}{\second}$, essa razão cairia para 13,6.
+	\item \textbf{Atraso do ZOH.} O segurador equivale aproximadamente a um atraso de $T_s/2$, que na frequência de cruzamento $\omega_c \approx \SI{2,74}{\radian\per\second}$ introduz $\omega_c T_s/2 = \SI{0,069}{\radian} \approx \SI{3,9}{\degree}$ de atraso de fase. Com $T_s=\SI{0,1}{\second}$, seriam \SI{7,9}{\degree}.
+	\item \textbf{Viabilidade da comunicação.} A \SI{115200}{baud} (11.520 bytes/s), os três quadros trocados por período (47 bytes, Seção~\ref{sec:protocolo}) ocupam cerca de \SI{4,1}{\milli\second}, ou seja, \SI{8}{\percent} de $T_s$. Há folga ampla para o cálculo no microcontrolador e para a integração da planta no computador.
+\end{enumerate}
+
+\section{Discretização da planta com segurador de ordem zero}
+
+Com o ZOH, cuja função de transferência é $G_h(s) = (1-e^{-sT_s})/s$, a função de transferência pulsada da planta é \cite{ogata1995}
+\begin{equation}
+	G_p(z) = \mathcal{Z}\!\left\{ \frac{1-e^{-sT_s}}{s}\, G_p(s) \right\} = (1-z^{-1})\, \mathcal{Z}\!\left\{ \frac{1}{s^2(s+1)} \right\}.
+\end{equation}
+Expandindo em frações parciais,
+\begin{equation}
+	\frac{1}{s^2(s+1)} = \frac{1}{s^2} - \frac{1}{s} + \frac{1}{s+1}
+	\;\xrightarrow{\;\mathcal{Z}\;}\;
+	\frac{T_s z}{(z-1)^2} - \frac{z}{z-1} + \frac{z}{z-e^{-T_s}}.
+\end{equation}
+Multiplicando por $(1-z^{-1}) = (z-1)/z$ e reunindo os termos sobre o denominador comum $(z-1)(z-e^{-T_s})$:
+\begin{equation}
+	G_p(z) = \frac{(T_s - 1 + e^{-T_s})\,z + (1 - e^{-T_s} - T_s e^{-T_s})}{(z-1)(z-e^{-T_s})}.
+	\label{eq:gpz_geral}
+\end{equation}
+Para $T_s = \SI{0,05}{\second}$, $e^{-T_s} = 0{,}951229$, e os coeficientes são $T_s - 1 + e^{-T_s} = 0{,}0012294$ e $1 - e^{-T_s} - T_s e^{-T_s} = 0{,}0012091$. Portanto,
+\begin{equation}
+	G_p(z) = \frac{0{,}0012294\,z + 0{,}0012091}{(z-1)(z-0{,}951229)} = \frac{0{,}0012294\,(z + 0{,}98347)}{z^2 - 1{,}951229\,z + 0{,}951229}.
+	\label{eq:gpz}
+\end{equation}
+
+A planta discreta tem polos em $z=1$ (o integrador, $s=0$) e em $z=e^{-T_s}=0{,}9512$ (o polo $s=-1$), além de um zero em $z=-0{,}9835$, que surge da amostragem e não tem correspondente em $G_p(s)$ (Figura~\ref{fig:pz}; o detalhe à direita separa os polos em $z=1$ e $z=0{,}951$). O resultado analítico \eqref{eq:gpz} foi conferido numericamente com \texttt{control.c2d(Gp, 0.05, method='zoh')}; os coeficientes coincidem até $10^{-12}$ (verificação feita no próprio script da Etapa 1).
+
+\figura{0.9}{fig_pz_planta.pdf}{Polos e zeros da planta discretizada $G_p(z)$ com ZOH e $T_s=\SI{0,05}{\second}$: plano $z$ completo e detalhe próximo a $z=1$}{pz}

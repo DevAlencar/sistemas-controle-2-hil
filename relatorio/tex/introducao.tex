@@ -1,0 +1,39 @@
+\chapter{Introdução}
+
+Em um sistema de controle digital, o sinal de saída da planta é amostrado periodicamente por um conversor A/D, processado por um algoritmo executado em um computador ou microcontrolador e devolvido à planta por meio de um conversor D/A que, na prática, mantém o valor constante durante todo o período de amostragem, comportando-se como um segurador de ordem zero (ZOH) \cite{ogata1995,franklin1998}. Projetar um controlador digital exige, portanto, considerar simultaneamente a dinâmica contínua da planta, o período de amostragem $T_s$ e o atraso introduzido pelo segurador.
+
+Este trabalho trata do projeto e da implementação de um controlador discreto $D(z)$ para a planta
+\begin{equation}
+	G_p(s) = \frac{1}{s(s+1)},
+	\label{eq:planta}
+\end{equation}
+designada ao grupo, com as especificações de desempenho de sobressinal máximo $M_p \leq \SI{16,3}{\percent}$ e tempo de pico $T_p = \SI{1}{\second}$ para entrada em degrau unitário. A planta \eqref{eq:planta} é o modelo clássico de um servomotor de corrente contínua com saída em posição angular: há um integrador (posição) e um polo associado à constante de tempo mecânica.
+
+A implementação segue o paradigma \textit{Hardware-in-the-Loop} (HIL): o controlador é executado em \textit{hardware} real, um Arduino Uno com microcontrolador ATmega328P, com temporização determinística por interrupção de \textit{timer}, enquanto a planta é simulada no computador em Python. Os sinais de medida $y[k]$ e de controle $u[k]$ são trocados por comunicação serial (UART/USB). Todo o projeto, a análise, a simulação e a visualização foram desenvolvidos em Python, com as bibliotecas \texttt{python-control} \cite{fuller2021}, NumPy, SciPy, Matplotlib e pySerial.
+
+\section{Objetivos}
+
+O objetivo geral é projetar, simular e implementar em microcontrolador um controlador discreto que atenda às especificações de desempenho da planta \eqref{eq:planta}. Os objetivos específicos, que correspondem às etapas do projeto, são:
+
+\begin{itemize}
+	\item escolher e justificar o período de amostragem $T_s$ e discretizar a planta com ZOH (Capítulo~\ref{cap:modelagem});
+	\item projetar o controlador $D(z)$ por emulação com a transformação bilinear (Tustin), apresentando os cálculos, os gráficos de análise e a equação a diferenças final (Capítulo~\ref{cap:projeto});
+	\item obter a resposta temporal de referência em malha fechada e extrair automaticamente as métricas de desempenho (Capítulo~\ref{cap:simulacao});
+	\item implementar a equação a diferenças no Arduino Uno com temporização por interrupção, desenvolver a planta HIL e o monitor de telemetria em tempo real em Python e definir o protocolo serial (Capítulo~\ref{cap:implementacao});
+	\item comparar a resposta obtida com o microcontrolador à resposta ideal e avaliar mudança de referência, saturação e perturbação (Capítulo~\ref{cap:resultados}).
+\end{itemize}
+
+\section{Organização dos arquivos}
+
+Os arquivos-fonte acompanham este relatório no diretório \texttt{codigo/}:
+
+\begin{itemize}
+	\item \texttt{codigo/python/projeto.py}: parâmetros, projeto do controlador, simulação discreta e extração de métricas (módulo comum);
+	\item \texttt{codigo/python/etapa1\_2\_projeto\_simulacao.py}: gera os gráficos e os resultados das Etapas 1 e 2 e o cabeçalho \texttt{controller\_params.h} do \textit{firmware};
+	\item \texttt{codigo/python/hil\_planta.py}: planta contínua HIL, protocolo serial e monitor gráfico em tempo real;
+	\item \texttt{codigo/python/etapa3\_comparacao.py}: comparação entre os resultados HIL e a referência ideal;
+	\item \texttt{codigo/firmware/hil\_controlador/}: \textit{firmware} do Arduino Uno;
+	\item \texttt{codigo/dados/}: registros (CSV) dos experimentos e métricas (JSON).
+\end{itemize}
+
+Todos os gráficos deste relatório foram gerados exatamente por esses scripts, e os códigos completos estão nos Apêndices~\ref{ap:python} e \ref{ap:firmware}.
