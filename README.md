@@ -23,6 +23,8 @@ Integrantes: Arthur Alencar, Cauã Tavares e José Victor.
 Vídeo do sistema operando em tempo real (controlador no Arduino Uno, planta e monitor em Python),
 com mudanças de referência e perturbação de entrada: [`video/demonstracao_hil.mp4`](video/demonstracao_hil.mp4).
 
+Link paraa o video no drive: https://drive.google.com/file/d/1uU0eSuSYtJBc8Cc8jkltMOeHFyjiw8tK/view?usp=sharing
+
 ## Estrutura
 
 - `Relatorio_SistemasControleII_HIL.pdf` — relatório técnico final
