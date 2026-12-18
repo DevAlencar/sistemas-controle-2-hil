@@ -18,6 +18,11 @@ Integrantes: Arthur Alencar, Cauã Tavares e José Victor.
 | T_acom (±2 %) | — | 2,25 s | 2,25 s |
 | e_ss | — | ≈ 0 | ≈ 0 |
 
+## Demonstração
+
+Vídeo do sistema operando em tempo real (controlador no Arduino Uno, planta e monitor em Python),
+com mudanças de referência e perturbação de entrada: [`video/demonstracao_hil.mp4`](video/demonstracao_hil.mp4).
+
 ## Estrutura
 
 - `Relatorio_SistemasControleII_HIL.pdf` — relatório técnico final
@@ -25,5 +30,6 @@ Integrantes: Arthur Alencar, Cauã Tavares e José Victor.
 - `codigo/python/` — projeto, simulação, planta HIL + monitor em tempo real, comparação
 - `codigo/firmware/hil_controlador/` — firmware do Arduino Uno
 - `codigo/dados/` — registros (CSV) dos ensaios e métricas (JSON)
+- `video/demonstracao_hil.mp4` — vídeo de demonstração
 
 Instruções de execução em [`codigo/README.md`](codigo/README.md).
